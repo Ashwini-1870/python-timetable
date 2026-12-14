@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "TimetableSnapshot": {
+      "title": "TimetableSnapshot",
+      "description": "A persisted college timetable generation run containing the input problem configuration, constraints, generated sessions, verification report, and solver metrics.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique snapshot identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner who generated this timetable.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable timetable run label.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sourceLabel": {
+          "type": "string",
+          "description": "Origin of the teaching load (e.g. PDF Upload, SQL Dump, Manual Edit, DS Sample).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "description": "Solver outcome status.",
+          "enum": ["FEASIBLE", "INFEASIBLE", "TIMEOUT", "CANCELLED"]
+        },
+        "divisionCount": {
+          "type": "integer",
+          "description": "Number of divisions included in this timetable."
+        },
+        "sessionCount": {
+          "type": "integer",
+          "description": "Number of scheduled sessions."
+        },
+        "totalWeeklyHours": {
+          "type": "integer",
+          "description": "Total weekly teaching load hours."
+        },
+        "passedConstraints": {
+          "type": "integer",
+          "description": "Number of hard constraints verified as passing."
+        },
+        "totalConstraints": {
+          "type": "integer",
+          "description": "Total number of hard constraints checked."
+        },
+        "elapsedMs": {
+          "type": "number",
+          "description": "Solver execution duration in milliseconds."
+        },
+        "problem": {
+          "type": "object",
+          "description": "Complete TimetableProblem configuration and workload definition."
+        },
+        "result": {
+          "type": "object",
+          "description": "Complete TimetableResult including sessions, verification, feasibility, and metrics."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the snapshot was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the snapshot was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "sourceLabel",
+        "status",
+        "divisionCount",
+        "sessionCount",
+        "totalWeeklyHours",
+        "passedConstraints",
+        "totalConstraints",
+        "elapsedMs",
+        "problem",
+        "result",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted database-backed admin role document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/timetables/{snapshotId}": {
+      "schema": {
+        "$ref": "#/entities/TimetableSnapshot"
+      },
+      "description": "Owner-scoped history of generated college timetables for a signed-in administrator."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Trusted admin role records (server/console managed)."
+    }
+  }
+}

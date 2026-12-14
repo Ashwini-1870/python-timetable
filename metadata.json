@@ -1,0 +1,6 @@
+{
+  "name": "NexusGrid Timetable Engine",
+  "description": "Deterministic CSP college timetable scheduling engine with SQL, CSV, and AI document ingestion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

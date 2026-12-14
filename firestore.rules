@@ -1,0 +1,139 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'borseashwini81@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimetableSnapshot(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'sourceLabel',
+          'status',
+          'divisionCount',
+          'sessionCount',
+          'totalWeeklyHours',
+          'passedConstraints',
+          'totalConstraints',
+          'elapsedMs',
+          'problem',
+          'result',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'sourceLabel',
+          'status',
+          'divisionCount',
+          'sessionCount',
+          'totalWeeklyHours',
+          'passedConstraints',
+          'totalConstraints',
+          'elapsedMs',
+          'problem',
+          'result',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 120
+        && data.status in ['FEASIBLE', 'INFEASIBLE', 'TIMEOUT', 'CANCELLED']
+        && data.divisionCount is int && data.divisionCount >= 0 && data.divisionCount <= 500
+        && data.sessionCount is int && data.sessionCount >= 0 && data.sessionCount <= 5000
+        && data.totalWeeklyHours is int && data.totalWeeklyHours >= 0 && data.totalWeeklyHours <= 5000
+        && data.passedConstraints is int && data.passedConstraints >= 0 && data.passedConstraints <= 100
+        && data.totalConstraints is int && data.totalConstraints >= 0 && data.totalConstraints <= 100
+        && data.elapsedMs is number && data.elapsedMs >= 0
+        && data.problem is map
+        && data.result is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId}/timetables/{snapshotId} {
+      allow get: if isValidId(userId) && isValidId(snapshotId) && (
+        (isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin()
+      );
+
+      allow list: if isVerified() && (
+        (request.auth.uid == userId && resource.data.ownerId == request.auth.uid) || isAdmin()
+      );
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidId(snapshotId)
+        && isValidTimetableSnapshot(incoming())
+        && incoming().id == snapshotId
+        && (request.auth.uid == userId || isAdmin())
+        && incoming().ownerId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidId(snapshotId)
+        && isValidTimetableSnapshot(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sourceLabel', 'updatedAt'])) ||
+          (
+            isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isValidId(snapshotId) && (
+        (isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin()
+      );
+    }
+  }
+}
